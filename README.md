@@ -18,9 +18,9 @@ Each person signs in with Google and gets their own sheet and folder. You choose
 
 ## Quick start
 ```bash
-mkdir -p /mnt/two/Containers/rxscan && cd /mnt/two/Containers/rxscan
+mkdir -p ~/rxscan && cd ~/rxscan
 curl -fsSLO https://raw.githubusercontent.com/mstras/rxscan/main/docker-compose.yml
-docker compose up -d          # http://homeserv:8096
+docker compose up -d          # http://<server-ip>:8096
 ```
 1. Sign in with the built-in admin password (**admin / admin123**; set `APP_USERNAME`/`APP_PASSWORD` in `.env` to change it).
 2. **Reading receipts:** paste a Gemini API key (or Claude, or point at Ollama).
@@ -30,11 +30,11 @@ docker compose up -d          # http://homeserv:8096
 `./data` holds the user database, encrypted Google tokens, settings and keys. Back it up. Its permissions are fixed automatically (`PUID`/`PGID` in the compose file).
 
 ## Google setup (one time)
-Google requires an **https** address, so do this through your Pangolin URL (e.g. `https://rxscan.strasserco.com`). The Google setup page in RxScan shows the exact addresses to paste.
+Google requires an **https** address, so put RxScan behind a reverse proxy with a domain (e.g. `https://rxscan.example.com`) and do this through that address. The Google setup page in RxScan shows the exact addresses to paste.
 
 1. **Create a project** at console.cloud.google.com. In **APIs & Services → Library**, enable **Google Sheets API**, **Google Drive API** and **Google Picker API**.
 2. **Consent screen** (Google Auth platform): Branding: app name "RxScan" and your email. Audience: **External**. Data access: add the scope `.../auth/drive.file`. Then click **Publish app**. While it says *Testing*, Google expires everyone's access every 7 days. `drive.file` is a non-sensitive scope, so publishing doesn't need Google's review.
-3. **Client:** Clients → Create client → **Web application**. Authorized JavaScript origin: `https://rxscan.strasserco.com`. Authorized redirect URI: `https://rxscan.strasserco.com/auth/google/callback`.
+3. **Client:** Clients → Create client → **Web application**. Authorized JavaScript origin: `https://rxscan.example.com`. Authorized redirect URI: `https://rxscan.example.com/auth/google/callback` (use your own address).
 4. **API key:** APIs & Services → Credentials → Create credentials → API key. Restrict it to the **Google Picker API** and your RxScan address (HTTP referrer).
 5. In RxScan → **Google setup**, paste the **client ID**, **client secret**, **API key** and **project number** (on the project dashboard), then **Save and test**.
 
