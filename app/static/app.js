@@ -566,45 +566,125 @@ $("vSave").onclick = async () => {
 };
 
 /* ---------------- admin: Google setup ---------------- */
-let G = null;
-async function loadGoogle() {
-  try { G = await api("/api/admin/google"); } catch (e) { return handleError(e, $("gStatus")); }
+let G = null, GC = null, gPoll = null, gOpen = null;
+const STEP_ORDER = ["project", "branding", "audience", "scopes", "client", "people"];
+async function loadGoogle(opts = {}) {
+  try { G = await api("/api/admin/google"); } catch (e) { return handleError(e, $("gClientStatus")); }
+  renderGoogle();
+  if (!opts.skipChecks) api("/api/admin/google/checks").then((c) => { GC = c; renderGoogle(); }).catch(() => {});
+}
+function stepState() {
   const v = G.values;
+  const keyOk = GC ? GC.api_key.status === "ok" : !!v.google_api_key.value;
+  const clientOk = GC ? GC.client.status === "ok" : G.configured;
+  return {
+    project: v.google_project_number.value && v.google_api_key.value ? (keyOk ? "done" : "problem") : "todo",
+    branding: G.marks.branding ? "done" : "todo",
+    audience: G.marks.audience ? "done" : "todo",
+    scopes: G.marks.scopes ? "done" : "todo",
+    client: G.configured ? (clientOk && GC?.client_matches_project !== false ? "done" : "problem") : "todo",
+    people: G.configured && G.picker && S.me.user.kind === "google" ? "done" : "todo",
+  };
+}
+function renderGoogle() {
+  const st = stepState();
+  const current = STEP_ORDER.find((k) => st[k] !== "done") || null;
+  if (gOpen === null) gOpen = current;
+  $$("#gSteps .gstep").forEach((li) => {
+    const k = li.dataset.step;
+    li.classList.toggle("done", st[k] === "done");
+    li.classList.toggle("current", k === current);
+    li.classList.toggle("open", k === gOpen);
+    const pill = li.querySelector("[data-status]");
+    pill.className = "pill " + ({ done: "green", problem: "amber", todo: "" })[st[k]];
+    pill.textContent = ({ done: "Done", problem: "Check", todo: k === current ? "Next" : "To do" })[st[k]];
+    li.querySelector(".ghead").onclick = () => { gOpen = gOpen === k ? "" : k; renderGoogle(); };
+  });
+  $$("#gSteps [data-link]").forEach((a) => (a.href = G.links[a.dataset.link]));
+  $("gShell").href = G.links.cloud_shell;
+  $$("#gSteps [data-val]").forEach((c) => (c.textContent = G[c.dataset.val]));
+  $$("#gSteps [data-copyval]").forEach((b) => (b.dataset.copy = G[b.dataset.copyval]));
+  $$("#gSteps [data-copy]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); } catch { prompt("Copy this:", b.dataset.copy); } }));
+  $$("#gSteps [data-mark]").forEach((cb) => {
+    cb.checked = !!G.marks[cb.dataset.mark];
+    cb.onchange = async () => { try { G = await put("/api/admin/google/marks", { [cb.dataset.mark]: cb.checked }); if (cb.checked) gOpen = null; renderGoogle(); } catch (e) { handleError(e, null); } };
+  });
+  // step 1 details
+  const v = G.values;
+  if (v.google_project_number.value) {
+    $("gProjectLine").hidden = false;
+    $("gProjectLine").textContent = `Project ${G.project_id || "(ID not recorded)"} · number ${v.google_project_number.value} · API key ${v.google_api_key.value ? "…" + v.google_api_key.value.slice(-4) : "missing"}` +
+      (GC?.api_key ? `. ${GC.api_key.message}` : "");
+  } else $("gProjectLine").hidden = true;
+  $("gProjectId").value = G.project_id || ""; $("gProject").value = v.google_project_number.value || ""; $("gApiKey").value = v.google_api_key.value || "";
+  // step 5
   $("gClientId").value = v.google_client_id.value || "";
   $("gSecret").value = ""; $("gSecret").placeholder = v.google_client_secret.set ? `Saved (${v.google_client_secret.hint}). Leave blank to keep it.` : "";
-  $("gApiKey").value = v.google_api_key.value || "";
-  $("gProject").value = v.google_project_number.value || "";
-  const done = (b) => `<span class="pill ${b ? "green" : "amber"}">${b ? "Done" : "To do"}</span>`;
-  const filled = [v.google_client_id.value, v.google_client_secret.set, v.google_api_key.value, v.google_project_number.value].filter(Boolean).length;
-  $("gSteps").innerHTML = `
-    <div class="row"><div class="main"><div class="t">Create a project and turn on three APIs</div><div class="s">APIs &amp; Services › Library: Google Sheets API, Google Drive API, Google Picker API</div></div>${done(G.configured)}</div>
-    <div class="row"><div class="main"><div class="t">Set up the consent screen</div><div class="s">Google Auth platform › Branding and Audience: External. Add the scope <b>drive.file</b>, then <b>Publish app</b> so sign-ins don't expire every 7 days.</div></div></div>
-    <div class="row"><div class="main"><div class="t">Create a sign-in client</div><div class="s">Clients › Create client › Web application. Authorized JavaScript origin and redirect URI:</div>
-      <div class="copyline"><code>${esc(G.origin)}</code><button class="act" data-copy="${esc(G.origin)}">Copy</button></div>
-      <div class="copyline"><code>${esc(G.redirect_uri)}</code><button class="act" data-copy="${esc(G.redirect_uri)}">Copy</button></div></div></div>
-    <div class="row"><div class="main"><div class="t">Create an API key</div><div class="s">APIs &amp; Services › Credentials. Restrict it to the Google Picker API and this website.</div></div>${done(G.picker)}</div>
-    <div class="row"><div class="main"><div class="t">Paste the four values</div><div class="s">Client ID, client secret, API key, project number (on the project's dashboard)</div></div><span class="pill ${filled === 4 ? "green" : "amber"}">${filled} of 4</span></div>`;
-  $$("[data-copy]").forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch { prompt("Copy this:", b.dataset.copy); } }));
-  $("gNotice").innerHTML = !G.https ? `<div class="notice wait"><svg><use href="#i-clock"/></svg><div><strong>Google needs an https address.</strong><p>Open RxScan through your https address (for example https://rxscan.example.com, via a reverse proxy) before creating the client, so the addresses above are right. Or set PUBLIC_URL.</p></div></div>`
-    : filled < 4 ? `<div class="notice wait"><svg><use href="#i-clock"/></svg><div><strong>${4 - filled} value${4 - filled === 1 ? "" : "s"} left.</strong><p>Until the client ID and secret are saved, sign-in stays on the admin password.</p></div></div>` : "";
+  if (GC && G.configured) {
+    const mismatch = GC.client_matches_project === false;
+    setStatus($("gClientStatus"), mismatch ? "This client belongs to a different Google Cloud project than the API key. Create the client in the same project (the links above open the right one)." : GC.client.message,
+      mismatch || GC.client.status !== "ok" ? "warn" : "ok");
+  }
+  // https warning
+  $("gHttps").innerHTML = G.https ? "" : `<div class="notice wait"><svg><use href="#i-clock"/></svg><div><strong>Open RxScan at its https address first.</strong><p>Google only accepts https addresses, and the command and copy buttons use the address you're on now (${esc(G.origin)}). Open RxScan through your public https address, or set PUBLIC_URL.</p></div></div>`;
+  const done = Object.values(st).filter((x) => x === "done").length;
+  $("gSub").textContent = done === 6 ? "All set. People on the People list can sign in with Google." : `${done} of 6 steps done. Most of it runs by itself; a few Google pages need you.`;
   // legacy
   const ls = legacySheet();
   $("legacySheet").value = ls?.url || S.me.legacy?.default_sheet_url || "";
   if (ls) $("legacyTab").innerHTML = `<option>${esc(ls.tab)}</option>`;
   $("legacyBox").hidden = S.me.user.kind !== "local" && !S.me.legacy;
 }
-$$("[data-gsave]").forEach((b) => (b.onclick = async () => {
-  const values = { google_client_id: $("gClientId").value.trim(), google_api_key: $("gApiKey").value.trim(), google_project_number: $("gProject").value.trim().replace(/\D/g, "") };
+
+$("gCopyCmd").onclick = async () => {
+  const st = $("gCmdStatus");
+  try {
+    const r = await post("/api/admin/google/setup-command");
+    let copied = false;
+    try { await navigator.clipboard.writeText(r.command); copied = true; } catch {}
+    if (!copied) prompt("Copy this command:", r.command);
+    setStatus(st, "Copied. Paste it into Cloud Shell and press Enter. This page updates when it finishes (the command works once, for an hour).", "ok");
+    waitForShell();
+  } catch (e) { handleError(e, st); }
+};
+function waitForShell() {
+  clearInterval(gPoll);
+  const before = G?.values.google_api_key.value + "|" + G?.values.google_project_number.value;
+  const until = Date.now() + 20 * 60 * 1000;
+  gPoll = setInterval(async () => {
+    if (S.view !== "google" || Date.now() > until) return clearInterval(gPoll);
+    try {
+      const g = await api("/api/admin/google");
+      if (g.values.google_api_key.value + "|" + g.values.google_project_number.value !== before && g.values.google_api_key.value) {
+        clearInterval(gPoll); G = g; GC = null; gOpen = null;
+        setStatus($("gCmdStatus"), `Cloud Shell finished: project ${g.project_id}. On to the next step.`, "ok");
+        toast("Cloud Shell finished setting up your project.");
+        S.me = await api("/api/me"); loadGoogle();
+      }
+    } catch {}
+  }, 4000);
+}
+$("gCodeUse").onclick = async () => {
+  try { const r = await post("/api/admin/google/setup-code", { code: $("gCode").value }); $("gCode").value = ""; setStatus($("gCmdStatus"), `Saved project ${r.project_id}.`, "ok"); GC = null; gOpen = null; loadGoogle(); }
+  catch (e) { handleError(e, $("gCmdStatus")); }
+};
+$("gManualSave").onclick = async () => {
+  const values = { google_project_id: $("gProjectId").value.trim(), google_project_number: $("gProject").value.trim().replace(/\D/g, ""), google_api_key: $("gApiKey").value.trim() };
+  try { await put("/api/settings", { values }); GC = null; gOpen = null; setStatus($("gCmdStatus"), "Saved.", "ok"); loadGoogle(); }
+  catch (e) { handleError(e, $("gCmdStatus")); }
+};
+$("gSaveClient").onclick = async () => {
+  const values = { google_client_id: $("gClientId").value.trim() };
   if ($("gSecret").value.trim()) values.google_client_secret = $("gSecret").value.trim();
-  const st = $("gStatus");
+  const st = $("gClientStatus");
   try {
     await put("/api/settings", { values }); S.me = await api("/api/me");
-    setStatus(st, "Saved. Testing…");
+    setStatus(st, "Saved. Testing with Google…");
     const t = await post("/api/admin/google/test");
-    setStatus(st, `${t.message} ${S.me.user.kind === "local" ? "Next: add your Gmail under People, then sign out and sign in with Google." : ""}`, "ok");
+    setStatus(st, t.message, t.client_matches_project === false ? "warn" : "ok");
+    GC = null; gOpen = null; loadGoogle();
   } catch (e) { handleError(e, st); }
-  loadGoogle();
-}));
+};
 $("copyScript").onclick = async () => {
   try {
     const { script } = await post("/api/settings/apps-script");

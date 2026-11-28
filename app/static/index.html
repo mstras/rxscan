@@ -154,38 +154,99 @@
 
     <!-- ========== Admin: Google setup ========== -->
     <main class="view" id="v-google" hidden>
-      <div class="pagehead"><div><h1>Google setup</h1><p class="sub">One-time setup in Google Cloud so people can sign in with Google. About 15 minutes.</p></div>
-        <div class="acts"><button class="btn btn-primary" data-gsave>Save and test</button></div></div>
-      <p class="lede hide-desktop">One-time setup in Google Cloud so people can sign in with Google. About 15 minutes.</p>
-      <div class="steps2">
-        <div>
-          <h2>In Google Cloud Console</h2>
-          <div class="group" id="gSteps"></div>
-        </div>
-        <div>
-          <h2>Values from Google Cloud</h2>
-          <div class="fields">
-            <div class="f full"><label for="gClientId">Client ID</label><input id="gClientId" autocomplete="off" placeholder="…apps.googleusercontent.com"></div>
-            <div class="f full"><label for="gSecret">Client secret</label><input id="gSecret" type="password" autocomplete="off"></div>
-            <div class="f"><label for="gApiKey">API key</label><input id="gApiKey" autocomplete="off" placeholder="AIza…"></div>
-            <div class="f"><label for="gProject">Project number</label><input id="gProject" inputmode="numeric" autocomplete="off" placeholder="12-digit number"></div>
+      <div class="pagehead"><div><h1>Google setup</h1><p class="sub" id="gSub">Lets people sign in with Google. Most of it runs by itself; a few Google pages need you.</p></div></div>
+      <p class="lede hide-desktop" id="gSubPhone">Lets people sign in with Google. Most of it runs by itself; a few Google pages need you.</p>
+      <div id="gHttps"></div>
+      <ol class="gsteps" id="gSteps">
+
+        <li class="gstep" data-step="project">
+          <div class="ghead"><span class="gnum">1</span><div class="gtitle"><b>Project, APIs and API key</b><span>Done for you by a script in Google Cloud Shell</span></div><span class="pill" data-status="project"></span></div>
+          <div class="gbody">
+            <p>Copy the command, open Cloud Shell (you're signed in there already), paste it and press Enter. It creates a project, turns on Sheets, Drive and Picker, makes an API key that only works for RxScan, and sends the results back here.</p>
+            <div class="inline wrap"><button class="btn btn-primary" id="gCopyCmd">Copy setup command</button><a class="btn btn-line" id="gShell" target="_blank" rel="noopener">Open Cloud Shell</a></div>
+            <div class="status" id="gCmdStatus"></div>
+            <p class="muted" id="gProjectLine" hidden></p>
+            <details class="adv"><summary>Cloud Shell couldn't reach RxScan?</summary>
+              <p class="muted">If RxScan is behind a login or only on your home network, the script prints a setup code instead. Paste the whole line here.</p>
+              <div class="inline"><input id="gCode" placeholder="rxscan-setup:…" autocomplete="off"><button class="btn btn-line" id="gCodeUse">Use code</button></div>
+            </details>
+            <details class="adv"><summary>Do this step by hand instead</summary>
+              <p class="muted">Create a project, enable the <a data-link="apis" target="_blank" rel="noopener">Sheets, Drive and Picker APIs</a>, then create an API key under <a data-link="keys" target="_blank" rel="noopener">Credentials</a> restricted to the Picker API and this website.</p>
+              <div class="fields">
+                <div class="f"><label for="gProjectId">Project ID</label><input id="gProjectId" autocomplete="off" placeholder="my-project-123"></div>
+                <div class="f"><label for="gProject">Project number</label><input id="gProject" inputmode="numeric" autocomplete="off" placeholder="12-digit number"></div>
+                <div class="f full"><label for="gApiKey">API key</label><input id="gApiKey" autocomplete="off" placeholder="AIza…"></div>
+              </div>
+              <button class="btn btn-line" id="gManualSave" style="margin-top:10px">Save</button>
+            </details>
           </div>
-          <button class="btn btn-primary hide-desktop" data-gsave style="width:100%;margin-top:14px">Save and test</button>
-          <div class="status" id="gStatus"></div>
-          <div id="gNotice"></div>
-          <details class="adv" id="legacyBox">
-            <summary>Older connection for the admin password (no Google sign-in)</summary>
-            <p class="muted">When you sign in with the admin password, RxScan uses this server-wide Apps Script bridge, like version 1.0. People who sign in with Google don't use it.</p>
-            <div class="stack-sm">
-              <button class="btn btn-line" id="copyScript">Copy setup script</button>
-              <textarea class="script" id="scriptText" readonly hidden></textarea>
-              <div class="inline"><input id="bridgeUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec"><button class="btn btn-primary" id="bridgeConnect">Connect</button></div>
-              <div class="inline"><input id="legacySheet" type="url" placeholder="Sheet link for admin-password scans"><select id="legacyTab"><option value="">Tab</option></select></div>
-              <div class="status" id="legacyStatus"></div>
+        </li>
+
+        <li class="gstep" data-step="branding">
+          <div class="ghead"><span class="gnum">2</span><div class="gtitle"><b>Branding</b><span>What people see when they sign in</span></div><span class="pill" data-status="branding"></span></div>
+          <div class="gbody">
+            <p>Open <a class="glink" data-link="branding" target="_blank" rel="noopener">Branding</a> and press <b>Get started</b> if it asks. Fill in:</p>
+            <div class="copyline"><span class="ck">App name</span><code>RxScan</code><button class="act" data-copy="RxScan">Copy</button></div>
+            <div class="copyline"><span class="ck">Support email</span><code>Your Google email</code></div>
+            <div class="copyline"><span class="ck">Authorized domain</span><code data-val="domain"></code><button class="act" data-copyval="domain">Copy</button></div>
+            <label class="check"><input type="checkbox" data-mark="branding"> I've saved Branding</label>
+          </div>
+        </li>
+
+        <li class="gstep" data-step="audience">
+          <div class="ghead"><span class="gnum">3</span><div class="gtitle"><b>Audience</b><span>Who can sign in, and keeping sign-ins from expiring</span></div><span class="pill" data-status="audience"></span></div>
+          <div class="gbody">
+            <p>Open <a class="glink" data-link="audience" target="_blank" rel="noopener">Audience</a>. User type <b>External</b>, then press <b>Publish app</b>.</p>
+            <p class="muted">While it says Testing, Google signs everyone out every 7 days. RxScan only asks for a non-sensitive permission, so publishing doesn't need a review from Google. RxScan's own People list still decides who gets in.</p>
+            <label class="check"><input type="checkbox" data-mark="audience"> It says "In production"</label>
+          </div>
+        </li>
+
+        <li class="gstep" data-step="scopes">
+          <div class="ghead"><span class="gnum">4</span><div class="gtitle"><b>Data access</b><span>The one permission RxScan asks for</span></div><span class="pill" data-status="scopes"></span></div>
+          <div class="gbody">
+            <p>Open <a class="glink" data-link="scopes" target="_blank" rel="noopener">Data access</a> → <b>Add or remove scopes</b>, paste this into "Manually add scopes", then <b>Update</b> and <b>Save</b>.</p>
+            <div class="copyline"><code data-val="scope"></code><button class="act" data-copyval="scope">Copy</button></div>
+            <p class="muted">It only lets RxScan reach files it created or that a person picks. Nothing else in their Drive.</p>
+            <label class="check"><input type="checkbox" data-mark="scopes"> I've added the scope</label>
+          </div>
+        </li>
+
+        <li class="gstep" data-step="client">
+          <div class="ghead"><span class="gnum">5</span><div class="gtitle"><b>Sign-in client</b><span>The ID and secret RxScan signs people in with</span></div><span class="pill" data-status="client"></span></div>
+          <div class="gbody">
+            <p>Open <a class="glink" data-link="client" target="_blank" rel="noopener">Create client</a>. Application type <b>Web application</b>, name it RxScan, and add:</p>
+            <div class="copyline"><span class="ck">JavaScript origin</span><code data-val="origin"></code><button class="act" data-copyval="origin">Copy</button></div>
+            <div class="copyline"><span class="ck">Redirect URI</span><code data-val="redirect_uri"></code><button class="act" data-copyval="redirect_uri">Copy</button></div>
+            <p>Press <b>Create</b>, then paste the two values Google shows. The secret is only shown once.</p>
+            <div class="fields">
+              <div class="f full"><label for="gClientId">Client ID</label><input id="gClientId" autocomplete="off" placeholder="…apps.googleusercontent.com"></div>
+              <div class="f full"><label for="gSecret">Client secret</label><input id="gSecret" type="password" autocomplete="off"></div>
             </div>
-          </details>
+            <button class="btn btn-primary" id="gSaveClient" style="margin-top:10px">Save and test</button>
+            <div class="status" id="gClientStatus"></div>
+          </div>
+        </li>
+
+        <li class="gstep" data-step="people">
+          <div class="ghead"><span class="gnum">6</span><div class="gtitle"><b>Add people and sign in</b><span>Add your own Google account first</span></div><span class="pill" data-status="people"></span></div>
+          <div class="gbody">
+            <p>Under <a href="#people">People</a>, add your Gmail as an admin and anyone else who should use RxScan. Then sign out and choose <b>Sign in with Google</b>.</p>
+          </div>
+        </li>
+      </ol>
+
+      <details class="adv" id="legacyBox">
+        <summary>Older connection for the admin password (no Google sign-in)</summary>
+        <p class="muted">When you sign in with the admin password, RxScan uses this server-wide Apps Script bridge, like version 1.0. People who sign in with Google don't use it.</p>
+        <div class="stack-sm">
+          <button class="btn btn-line" id="copyScript">Copy setup script</button>
+          <textarea class="script" id="scriptText" readonly hidden></textarea>
+          <div class="inline"><input id="bridgeUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec"><button class="btn btn-primary" id="bridgeConnect">Connect</button></div>
+          <div class="inline"><input id="legacySheet" type="url" placeholder="Sheet link for admin-password scans"><select id="legacyTab"><option value="">Tab</option></select></div>
+          <div class="status" id="legacyStatus"></div>
         </div>
-      </div>
+      </details>
     </main>
   </div>
 </div>
