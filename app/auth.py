@@ -31,6 +31,7 @@ PASSWORD = config.APP_PASSWORD
 ENABLED = True  # sign-in is always required
 
 PUBLIC_PREFIXES = ("/static/", "/auth/google/")
+PUBLIC_SETUP = "/setup/google"  # token-protected hand-off from the Cloud Shell script
 PUBLIC_PATHS = {"/login", "/logout", "/healthz", "/sw.js", "/manifest.webmanifest", "/favicon.ico",
                 "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"}
 
@@ -118,7 +119,7 @@ def current_user(request) -> dict | None:
 
 
 def is_public(path: str) -> bool:
-    return path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES)
+    return path in PUBLIC_PATHS or path == PUBLIC_SETUP or path.startswith(PUBLIC_PREFIXES)
 
 
 # ---- OAuth state (CSRF) -------------------------------------------------------------------

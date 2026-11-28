@@ -50,6 +50,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/api/me)" = 401
           curl -fs -u admin:admin123 http://localhost:8000/api/me | grep -q '"vision"'
           curl -fs -u admin:admin123 http://localhost:8000/api/admin/users | grep -q '"users"'
+          curl -fs -u admin:admin123 -X POST http://localhost:8000/api/admin/google/setup-command | grep -q 'base64 -d'   # setup script is in the image
           test -f "$RUNNER_TEMP/data/rxscan.db"                      # user database created
           curl -fs http://localhost:8000/login | grep -q 'Sign in'
           curl -fs http://localhost:8000/sw.js | grep -q 'rxscan-shell-'

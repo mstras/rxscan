@@ -55,6 +55,51 @@ def picker_ready() -> bool:
     return configured() and bool(c["api_key"] and c["project_number"])
 
 
+# ---- setup checks -----------------------------------------------------------------
+PROJECT_ID_RE = r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+PROJECT_NUMBER_RE = r"^\d{6,20}$"
+API_KEY_RE = r"^AIza[0-9A-Za-z_\-]{20,}$"
+
+
+def check_api_key(key: str) -> tuple[str, str]:
+    """('ok'|'bad'|'unknown', message). A restricted key is refused for Drive, but the refusal
+    reason tells us whether the key itself exists."""
+    if not key:
+        return "missing", "No API key yet."
+    try:
+        r = client.get("https://www.googleapis.com/drive/v3/about", params={"key": key, "fields": "user"}, timeout=10)
+    except httpx.HTTPError:
+        return "unknown", "Couldn't reach Google to check the key."
+    text = r.text
+    if "API_KEY_INVALID" in text or "API key not valid" in text:
+        return "bad", "Google says this API key doesn't exist. Copy it again, or rerun the setup command."
+    if r.status_code in (200, 401) or any(x in text for x in ("API_KEY_SERVICE_BLOCKED", "API_KEY_HTTP_REFERRER_BLOCKED",
+                                                                  "API_KEY_IP_ADDRESS_BLOCKED", "referer", "blocked")):
+        return "ok", "Google recognizes this API key."
+    if "SERVICE_DISABLED" in text or "has not been used" in text:
+        return "ok", "The key exists, but an API is still off in this project."
+    return "unknown", f"Google answered {r.status_code}; couldn't confirm the key."
+
+
+def client_matches_project(client_id: str, project_number: str) -> bool | None:
+    """Web client IDs start with the project number: 123456789012-abc.apps.googleusercontent.com."""
+    if not client_id or not project_number:
+        return None
+    return client_id.split("-", 1)[0] == project_number
+
+
+def check_client(redirect_uri: str) -> tuple[str, str]:
+    if not configured():
+        return "missing", "No client ID and secret yet."
+    try:
+        exchange_code("rxscan-test", redirect_uri)
+    except GoogleError as e:
+        if e.reconnect:   # invalid_grant: Google accepted the client itself
+            return "ok", "Google accepted the client ID and secret."
+        return "bad", str(e)
+    return "ok", "Google accepted the client ID and secret."
+
+
 # ---- sign-in flow ----------------------------------------------------------------------
 def auth_url(redirect_uri: str, state: str, login_hint: str | None = None, consent: bool = False) -> str:
     params = {

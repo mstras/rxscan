@@ -354,3 +354,30 @@ table.people .act + .act { margin-left: 8px; }
 }
 #gSteps .row .s { white-space: normal; overflow: visible; }
 #gSteps .row { align-items: flex-start; }
+
+/* ---------- Google setup steps (1.2) ---------- */
+.gsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 760px; }
+.gstep { background: var(--label); border: 1px solid var(--rule); border-radius: var(--r-md); overflow: hidden; }
+.ghead { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+.gnum { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; font: 700 var(--t-md)/1 var(--display); background: var(--field); color: var(--ink-2); }
+.gstep.done .gnum { background: var(--green); color: var(--green-ink); }
+.gstep.current .gnum { background: var(--ink); color: var(--counter); }
+.gtitle { flex: 1; min-width: 0; display: grid; }
+.gtitle b { font-weight: 650; }
+.gtitle span { font-size: var(--t-sm); color: var(--ink-2); }
+.gbody { padding: 0 16px 16px 58px; font-size: var(--t-sm); }
+.gbody p { margin: 0 0 10px; max-width: 60ch; }
+.gstep:not(.open) .gbody { display: none; }
+.gbody .copyline { margin-top: 6px; }
+.copyline .ck { color: var(--ink-2); flex: none; width: 128px; }
+.gbody .check { margin-top: 12px; }
+.inline.wrap { flex-wrap: wrap; }
+.btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.glink { font-weight: 650; }
+@media (max-width: 899px) {
+  .gbody { padding-left: 16px; }
+  .copyline { flex-wrap: wrap; }
+  .copyline .ck { width: 100%; }
+}
+.copyline .act { border: 0; background: none; color: var(--green); font-weight: 600; font-size: var(--t-sm); padding: 4px 2px; cursor: pointer; }
+#gHttps .notice { max-width: 760px; margin: 0 0 14px; }

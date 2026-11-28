@@ -24,21 +24,30 @@ docker compose up -d          # http://<server-ip>:8096
 ```
 1. Sign in with the built-in admin password (**admin / admin123**; set `APP_USERNAME`/`APP_PASSWORD` in `.env` to change it).
 2. **Reading receipts:** paste a Gemini API key (or Claude, or point at Ollama).
-3. **Google setup:** follow the checklist below (about 15 minutes, once).
+3. **Google setup:** follow the steps below (about 5 minutes, once).
 4. **People:** add your own Gmail as admin, plus anyone else. Sign out and **Sign in with Google**.
 
 `./data` holds the user database, encrypted Google tokens, settings and keys. Back it up. Its permissions are fixed automatically (`PUID`/`PGID` in the compose file).
 
-## Google setup (one time)
-Google requires an **https** address, so put RxScan behind a reverse proxy with a domain (e.g. `https://rxscan.example.com`) and do this through that address. The Google setup page in RxScan shows the exact addresses to paste.
+## Google setup (one time, about 5 minutes)
+Google requires an **https** address, so put RxScan behind a reverse proxy with a domain (e.g. `https://rxscan.example.com`) and open it through that address. Then go to **Google setup** (admin) and follow the six steps. The page tracks what's done.
 
-1. **Create a project** at console.cloud.google.com. In **APIs & Services → Library**, enable **Google Sheets API**, **Google Drive API** and **Google Picker API**.
-2. **Consent screen** (Google Auth platform): Branding: app name "RxScan" and your email. Audience: **External**. Data access: add the scope `.../auth/drive.file`. Then click **Publish app**. While it says *Testing*, Google expires everyone's access every 7 days. `drive.file` is a non-sensitive scope, so publishing doesn't need Google's review.
-3. **Client:** Clients → Create client → **Web application**. Authorized JavaScript origin: `https://rxscan.example.com`. Authorized redirect URI: `https://rxscan.example.com/auth/google/callback` (use your own address).
-4. **API key:** APIs & Services → Credentials → Create credentials → API key. Restrict it to the **Google Picker API** and your RxScan address (HTTP referrer).
-5. In RxScan → **Google setup**, paste the **client ID**, **client secret**, **API key** and **project number** (on the project dashboard), then **Save and test**.
+1. **Project, APIs and API key: automated.** Press **Copy setup command**, then **Open Cloud Shell** (Google's browser terminal, already signed in), paste and press Enter. The script ([`app/setup/google-setup.sh`](app/setup/google-setup.sh)):
+   - creates a project (or uses one you name);
+   - turns on the Sheets, Drive and Picker APIs;
+   - creates an API key restricted to the Picker API and your RxScan address;
+   - sends the API key and project number back to RxScan with a one-time code (single use, valid for an hour).
 
-You can also set these in `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_API_KEY`, `GOOGLE_PROJECT_NUMBER`), and pre-approve admins with `ADMIN_EMAILS=you@gmail.com`.
+   If Cloud Shell can't reach RxScan (behind a login, or on your home network only), it prints a `rxscan-setup:` code to paste instead. It's safe to run again.
+2. **Branding** (app name, support email, authorized domain),
+3. **Audience** (External, then **Publish app**; in *Testing*, Google expires everyone's access every 7 days),
+4. **Data access** (add `https://www.googleapis.com/auth/drive.file`, a non-sensitive scope, so publishing needs no Google review), and
+5. **Sign-in client** (Web application, with the origin and redirect URI shown).
+
+   Steps 2–5 are short forms in Google Cloud with no API, so they stay manual. Each step links straight to the right page for your project and has copy buttons for every value. Paste the client ID and secret, then **Save and test**. RxScan checks them with Google, warns if the client is in a different project from the API key, and flags a mistyped API key.
+6. **People:** add your Gmail as admin, then sign in with Google.
+
+You can also set everything in `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_API_KEY`, `GOOGLE_PROJECT_NUMBER`, `GOOGLE_PROJECT_ID`), and pre-approve admins with `ADMIN_EMAILS=you@gmail.com`.
 
 **Work Google accounts:** a Workspace admin may block third-party apps. Personal Gmail accounts work.
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+**Google setup is mostly automatic.**
+- **Copy setup command → Open Cloud Shell → paste.** A script creates the Google Cloud project, turns on the Sheets, Drive and Picker APIs, creates an API key restricted to the Picker API and your RxScan address, and sends the API key and project number back to RxScan with a one-time code. If Cloud Shell can't reach RxScan, it prints a setup code to paste instead. Safe to run again.
+- **A new Google setup page with six numbered steps.** It shows live status, links that open each Google Cloud page directly on your project, and copy buttons for every value (app name, authorized domain, scope, origin, redirect URI).
+- **Checks against Google:** whether the API key exists, whether the client ID and secret work, and whether the client belongs to the same project as the API key.
+- The consent screen and sign-in client still need a few clicks in Google Cloud. Google shut down the only API for creating OAuth clients in March 2026, and it only ever made clients for Identity-Aware Proxy.
+
+
 ## 1.1.1
 **Dependency updates.** No new features and no setting changes.
 - The image now runs on Python 3.15 (was 3.12).

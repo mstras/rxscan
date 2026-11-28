@@ -1,5 +1,9 @@
+import base64
 import hashlib
+import json
 import logging
+import re
+import time
 import os
 import secrets
 from pathlib import Path
@@ -19,7 +23,7 @@ from .parser import ParseError, active_model, list_models, parse_receipt, test_c
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("rxscan")
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD = 25 * 1024 * 1024
 PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
@@ -427,29 +431,165 @@ async def test(request: Request, body: ProbeBody):
         raise HTTPException(400, str(e))
 
 
-# ---- admin: Google setup ---------------------------------------------------------------------------
+# ---- admin: Google setup -------------------------------------------------------------------
+SETUP_SCRIPT = Path(__file__).parent / "setup" / "google-setup.sh"
+SETUP_TTL = 3600
+_setup_tokens: dict[str, float] = {}   # sha256(token) -> expiry
+
+
+def _new_setup_token() -> str:
+    now = time.time()
+    for h, exp in list(_setup_tokens.items()):
+        if exp < now:
+            _setup_tokens.pop(h, None)
+    tok = secrets.token_urlsafe(24)
+    _setup_tokens[hashlib.sha256(tok.encode()).hexdigest()] = now + SETUP_TTL
+    return tok
+
+
+def _use_setup_token(tok: str) -> bool:
+    h = hashlib.sha256((tok or "").encode()).hexdigest()
+    exp = _setup_tokens.pop(h, None)   # single use
+    return bool(exp and exp > time.time())
+
+
+def _save_setup_values(d: dict) -> dict:
+    pid, pnum, key = (str(d.get(k, "")).strip() for k in ("project_id", "project_number", "api_key"))
+    if not re.match(google.PROJECT_ID_RE, pid):
+        raise HTTPException(400, "That project ID doesn't look right.")
+    if not re.match(google.PROJECT_NUMBER_RE, pnum):
+        raise HTTPException(400, "That project number doesn't look right.")
+    if not re.match(google.API_KEY_RE, key):
+        raise HTTPException(400, "That API key doesn't look right.")
+    settings.update({"google_project_id": pid, "google_project_number": pnum, "google_api_key": key})
+    log.info("Google setup values received for project %s", pid)
+    return {"project_id": pid, "project_number": pnum}
+
+
+def _main_domain(origin: str) -> str:
+    """Google's authorized domain is the main domain: rxscan.example.com -> example.com, a.b.co.uk -> b.co.uk."""
+    host = origin.split("://", 1)[-1].split("/")[0].split(":")[0]
+    labels = host.split(".")
+    if re.fullmatch(r"[\d.]+", host) or len(labels) < 2:
+        return host
+    if len(labels) >= 3 and labels[-2] in ("co", "com", "org", "net", "ac", "gov", "edu"):
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
+
+
+def _google_state(request: Request) -> dict:
+    pub = settings.public()
+    pid = settings.get("google_project_id")
+    origin = base_url(request)
+    c = "https://console.cloud.google.com/auth"
+    q = f"?project={pid}" if pid else ""
+    return {
+        "configured": google.configured(), "picker": google.picker_ready(), "https": origin.startswith("https://"),
+        "origin": origin, "redirect_uri": redirect_uri(request), "domain": _main_domain(origin),
+        "project_id": pid, "project_number": settings.get("google_project_number"),
+        "links": {"branding": f"{c}/branding{q}", "audience": f"{c}/audience{q}", "scopes": f"{c}/scopes{q}",
+                  "client": f"{c}/clients/create{q}", "clients": f"{c}/clients{q}",
+                  "apis": f"https://console.cloud.google.com/apis/library{q}",
+                  "keys": f"https://console.cloud.google.com/apis/credentials{q}",
+                  "cloud_shell": "https://shell.cloud.google.com/?show=terminal"},
+        "marks": {k: settings.get(f"google_mark_{k}") for k in ("branding", "audience", "scopes")},
+        "values": {k: pub[k] for k in ("google_client_id", "google_client_secret", "google_api_key", "google_project_number")},
+        "client_matches_project": google.client_matches_project(settings.get("google_client_id"), settings.get("google_project_number")),
+        "scope": "https://www.googleapis.com/auth/drive.file",
+    }
+
+
 @app.get("/api/admin/google")
 def admin_google(request: Request):
     admin_only(request)
-    pub = settings.public()
-    return {"configured": google.configured(), "picker": google.picker_ready(), "redirect_uri": redirect_uri(request),
-            "origin": base_url(request), "https": base_url(request).startswith("https://"),
-            "values": {k: pub[k] for k in ("google_client_id", "google_client_secret", "google_api_key", "google_project_number")}}
+    return _google_state(request)
+
+
+@app.get("/api/admin/google/checks")
+def admin_google_checks(request: Request):
+    """Live checks against Google (a few hundred ms each)."""
+    admin_only(request)
+    key = google.check_api_key(settings.get("google_api_key"))
+    cli = google.check_client(redirect_uri(request))
+    return {"api_key": {"status": key[0], "message": key[1]}, "client": {"status": cli[0], "message": cli[1]},
+            "client_matches_project": google.client_matches_project(settings.get("google_client_id"), settings.get("google_project_number"))}
 
 
 @app.post("/api/admin/google/test")
 def admin_google_test(request: Request):
-    """Checks the client ID/secret by redeeming a dummy code: Google says invalid_grant if the client is valid."""
     admin_only(request)
     if not google.configured():
         raise HTTPException(400, "Add the client ID and client secret first.")
+    status, msg = google.check_client(redirect_uri(request))
+    if status != "ok":
+        raise HTTPException(400, msg)
+    match = google.client_matches_project(settings.get("google_client_id"), settings.get("google_project_number"))
+    if match is False:
+        msg += " But this client belongs to a different project than the API key. Create the client in the same project."
+    return {"ok": True, "message": msg, "client_matches_project": match}
+
+
+@app.post("/api/admin/google/setup-command")
+def admin_setup_command(request: Request):
+    """A one-line command for Cloud Shell with this server's address and a one-time code baked in."""
+    admin_only(request)
+    origin = base_url(request)
+    tok = _new_setup_token()
+    script = SETUP_SCRIPT.read_text().replace("__RXSCAN_URL__", origin).replace("__SETUP_TOKEN__", tok)
+    b64 = base64.b64encode(script.encode()).decode()
+    return {"command": f"bash <(echo '{b64}' | base64 -d)", "expires_in": SETUP_TTL, "origin": origin,
+            "https": origin.startswith("https://")}
+
+
+class SetupHandoff(BaseModel):
+    token: str
+    project_id: str
+    project_number: str
+    api_key: str
+
+
+@app.post("/setup/google")
+def setup_handoff(request: Request, body: SetupHandoff):
+    """Called by the Cloud Shell script. Public, but needs a fresh one-time code from an admin."""
+    ip = auth.client_ip(request)
+    if auth.too_many_failures(ip):
+        raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
+    if not _use_setup_token(body.token):
+        auth.record_failure(ip)
+        raise HTTPException(403, "This setup command expired or was already used. Copy a fresh one from RxScan → Google setup.")
+    return {"ok": True, **_save_setup_values(body.model_dump())}
+
+
+class SetupCode(BaseModel):
+    code: str
+
+
+@app.post("/api/admin/google/setup-code")
+def admin_setup_code(request: Request, body: SetupCode):
+    """Fallback when Cloud Shell can't reach RxScan: the script prints a code to paste here."""
+    admin_only(request)
+    code = body.code.strip()
+    if code.startswith("rxscan-setup:"):
+        code = code[len("rxscan-setup:"):]
     try:
-        google.exchange_code("rxscan-test", redirect_uri(request))
-    except google.GoogleError as e:
-        if e.reconnect:  # invalid_grant → the client itself was accepted
-            return {"ok": True, "message": "Google accepted the client ID and secret."}
-        raise HTTPException(400, str(e))
-    return {"ok": True, "message": "Google accepted the client ID and secret."}
+        d = json.loads(base64.b64decode(code + "=" * (-len(code) % 4)).decode())
+        assert isinstance(d, dict)
+    except Exception:
+        raise HTTPException(400, "That isn't a setup code. Copy the whole line that starts with rxscan-setup:")
+    return {"ok": True, **_save_setup_values(d)}
+
+
+class Marks(BaseModel):
+    branding: bool | None = None
+    audience: bool | None = None
+    scopes: bool | None = None
+
+
+@app.put("/api/admin/google/marks")
+def admin_google_marks(request: Request, body: Marks):
+    admin_only(request)
+    settings.update({f"google_mark_{k}": v for k, v in body.model_dump().items() if v is not None})
+    return _google_state(request)
 
 
 # ---- admin: people --------------------------------------------------------------------------------------
