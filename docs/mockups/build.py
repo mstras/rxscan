@@ -115,13 +115,13 @@ SCREENS["01-sign-in"] = page("Sign in", f"""
 # 2. first run
 SCREENS["02-first-run"] = page("Home, first sign-in", f"""
 <div class="app">{topbar("J")}
-  <div class="notice ok">{ICON["check"]}<div><strong>You're set up, Jenna.</strong>
-    <p>We made a sheet called “RxScan – Jenna” and a “RxScan Receipts” folder in your Drive. Change either below.</p></div></div>
+  <div class="notice ok">{ICON["check"]}<div><strong>You're set up, Jamie.</strong>
+    <p>We made a sheet called “RxScan – Jamie” and a “RxScan Receipts” folder in your Drive. Change either below.</p></div></div>
   <section class="capture"><div class="scanline"></div>
     <h1>Scan a receipt</h1><p>Photograph the receipt or the label on the pharmacy bag. Several at once is fine.</p>
     <div class="actions"><button class="btn btn-primary">{ICON["camera"]}Take photo</button><button class="btn btn-quiet">{ICON["photos"]}Choose photos</button></div>
   </section>
-  <h2>Where things go</h2>{DEST.replace("Prescriptions 2026 › Prescriptions", "RxScan – Jenna › Prescriptions")}
+  <h2>Where things go</h2>{DEST.replace("Prescriptions 2026 › Prescriptions", "RxScan – Jamie › Prescriptions")}
 </div>""", bar("Nothing to review yet", None, disabled=True))
 
 # 3. home with queue
@@ -178,7 +178,7 @@ SCREENS["07-my-settings"] = page("Your settings", f"""
   </div>
   <h2>Account</h2>
   <div class="group">
-    <div class="row"><span class="ini">M</span><div class="main"><div class="t">Michael Strasser</div><div class="s">mstras@gmail.com</div></div><span class="pill green">Admin</span></div>
+    <div class="row"><span class="ini">M</span><div class="main"><div class="t">Maria Lopez</div><div class="s">maria@example.com</div></div><span class="pill green">Admin</span></div>
     <div class="row"><div class="main"><div class="t">Sign out</div></div><button class="act red">Sign out</button></div>
   </div>
   <h2>Admin</h2>
@@ -196,10 +196,10 @@ SCREENS["08-admin-people"] = page("People", f"""
   <div class="adduser"><input placeholder="name@gmail.com" aria-label="Email to add"><button class="btn btn-primary">Add</button></div>
   <h2>4 people</h2>
   <div class="group">
-    <div class="row"><span class="ini">M</span><div class="main"><div class="t">Michael Strasser</div><div class="s">mstras@gmail.com</div></div><span class="pill green">Admin</span></div>
-    <div class="row"><span class="ini">J</span><div class="main"><div class="t">Jenna Strasser</div><div class="s">Last used today</div></div><button class="act">Options</button></div>
-    <div class="row"><span class="ini">R</span><div class="main"><div class="t">Robert Strasser</div><div class="s">Last used Nov 2</div></div><button class="act">Options</button></div>
-    <div class="row"><span class="ini">?</span><div class="main"><div class="t">grandma.ruth@gmail.com</div><div class="s">Hasn't signed in yet</div></div><span class="pill amber">Invited</span></div>
+    <div class="row"><span class="ini">M</span><div class="main"><div class="t">Maria Lopez</div><div class="s">maria@example.com</div></div><span class="pill green">Admin</span></div>
+    <div class="row"><span class="ini">J</span><div class="main"><div class="t">Jamie Lopez</div><div class="s">Last used today</div></div><button class="act">Options</button></div>
+    <div class="row"><span class="ini">R</span><div class="main"><div class="t">Rafael Lopez</div><div class="s">Last used Nov 2</div></div><button class="act">Options</button></div>
+    <div class="row"><span class="ini">?</span><div class="main"><div class="t">grandma@example.com</div><div class="s">Hasn't signed in yet</div></div><span class="pill amber">Invited</span></div>
   </div>
   <p class="muted" style="margin-top:12px">Removing someone signs them out and stops RxScan from using their Google access. Their sheet and photos stay in their Drive.</p>
 </div>""")
@@ -211,7 +211,7 @@ SCREENS["09-admin-google-setup"] = page("Google setup", f"""
   <div class="group">
     <div class="row"><div class="main"><div class="t">Turn on Sheets, Drive and Picker</div><div class="s">APIs & Services › Library</div></div><span class="pill green">Done</span></div>
     <div class="row"><div class="main"><div class="t">Set up the consent screen</div><div class="s">External, then Publish app so sign-ins don't expire weekly</div></div><span class="pill green">Done</span></div>
-    <div class="row"><div class="main"><div class="t">Create a sign-in client</div><div class="s">Paste this redirect address: https://rxscan.strasserco.com/auth/google/callback</div></div><button class="act">Copy</button></div>
+    <div class="row"><div class="main"><div class="t">Create a sign-in client</div><div class="s">Paste this redirect address: https://rxscan.example.com/auth/google/callback</div></div><button class="act">Copy</button></div>
     <div class="row"><div class="main"><div class="t">Paste the four values</div><div class="s">Client ID, client secret, API key, project number</div></div><span class="pill amber">2 of 4</span></div>
   </div>
   <h2>Values from Google Cloud</h2>
@@ -235,7 +235,7 @@ ICON.update({
 })
 
 
-def side(active, admin=True, name="Michael Strasser", email="mstras@gmail.com", initial="M"):
+def side(active, admin=True, name="Maria Lopez", email="maria@example.com", initial="M"):
     def a(key, label, icon):
         on = ' class="on"' if key == active else ""
         return f'<a href="#"{on}>{ICON[icon]}{label}</a>'
@@ -313,7 +313,7 @@ SCREENS["web-03-settings"] = webpage("Your settings (web)", f"""{side("settings"
       </div>
       <h2>Account</h2>
       <div class="group">
-        <div class="row"><span class="ini">M</span><div class="main"><div class="t">Michael Strasser</div><div class="s">mstras@gmail.com</div></div><span class="pill green">Admin</span></div>
+        <div class="row"><span class="ini">M</span><div class="main"><div class="t">Maria Lopez</div><div class="s">maria@example.com</div></div><span class="pill green">Admin</span></div>
         <div class="row"><div class="main"><div class="t">Sign out on this device</div></div><button class="act red">Sign out</button></div>
       </div>
     </div>
@@ -338,10 +338,10 @@ SCREENS["web-04-admin-people"] = webpage("People (web)", f"""{side("people")}
   <div class="tablewrap"><table class="people">
     <thead><tr><th>Person</th><th>Role</th><th>Sheet</th><th>Last used</th><th></th></tr></thead>
     <tbody>
-      <tr><td><div class="who"><span class="ini">M</span><div><div class="t">Michael Strasser</div><div class="muted">mstras@gmail.com</div></div></div></td><td><span class="pill green">Admin</span></td><td>Prescriptions 2026</td><td>Today</td><td></td></tr>
-      <tr><td><div class="who"><span class="ini">J</span><div><div class="t">Jenna Strasser</div><div class="muted">jenna.s@gmail.com</div></div></div></td><td>Member</td><td>RxScan – Jenna</td><td>Today</td><td><button class="act">Make admin</button> <button class="act red">Remove</button></td></tr>
-      <tr><td><div class="who"><span class="ini">R</span><div><div class="t">Robert Strasser</div><div class="muted">rob.strasser@gmail.com</div></div></div></td><td>Member</td><td>Family meds</td><td>Nov 2</td><td><button class="act">Make admin</button> <button class="act red">Remove</button></td></tr>
-      <tr><td><div class="who"><span class="ini">?</span><div><div class="t">grandma.ruth@gmail.com</div><div class="muted">Hasn't signed in yet</div></div></div></td><td><span class="pill amber">Invited</span></td><td>Made on first sign-in</td><td>Never</td><td><button class="act red">Remove</button></td></tr>
+      <tr><td><div class="who"><span class="ini">M</span><div><div class="t">Maria Lopez</div><div class="muted">maria@example.com</div></div></div></td><td><span class="pill green">Admin</span></td><td>Prescriptions 2026</td><td>Today</td><td></td></tr>
+      <tr><td><div class="who"><span class="ini">J</span><div><div class="t">Jamie Lopez</div><div class="muted">jamie@example.com</div></div></div></td><td>Member</td><td>RxScan – Jamie</td><td>Today</td><td><button class="act">Make admin</button> <button class="act red">Remove</button></td></tr>
+      <tr><td><div class="who"><span class="ini">R</span><div><div class="t">Rafael Lopez</div><div class="muted">rafael@example.com</div></div></div></td><td>Member</td><td>Family meds</td><td>Nov 2</td><td><button class="act">Make admin</button> <button class="act red">Remove</button></td></tr>
+      <tr><td><div class="who"><span class="ini">?</span><div><div class="t">grandma@example.com</div><div class="muted">Hasn't signed in yet</div></div></div></td><td><span class="pill amber">Invited</span></td><td>Made on first sign-in</td><td>Never</td><td><button class="act red">Remove</button></td></tr>
     </tbody></table></div>
   <p class="muted" style="margin-top:12px">Removing someone signs them out and stops RxScan from using their Google access. Their sheet and photos stay in their Drive.</p>
 </main>""")
@@ -357,7 +357,7 @@ SCREENS["web-05-admin-google-setup"] = webpage("Google setup (web)", f"""{side("
         <div class="row"><div class="main"><div class="t">Turn on Sheets, Drive and Picker</div><div class="s">APIs & Services › Library</div></div><span class="pill green">Done</span></div>
         <div class="row"><div class="main"><div class="t">Set up the consent screen</div><div class="s">External, then Publish app so sign-ins don't expire weekly</div></div><span class="pill green">Done</span></div>
         <div class="row"><div class="main"><div class="t">Create a sign-in client</div><div class="s">Web application, with this redirect address:</div>
-          <div class="copyline"><code>https://rxscan.strasserco.com/auth/google/callback</code><button class="act">Copy</button></div></div></div>
+          <div class="copyline"><code>https://rxscan.example.com/auth/google/callback</code><button class="act">Copy</button></div></div></div>
         <div class="row"><div class="main"><div class="t">Create an API key</div><div class="s">Restrict it to the Picker API</div></div><span class="pill amber">To do</span></div>
       </div>
     </div>
