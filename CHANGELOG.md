@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- README: a full Google setup walkthrough with a screenshot, a table of what to enter on each Google page, and troubleshooting.
+- The "Set up Google sign-in" reminder no longer pops up while you're already on the Google setup page.
+
 ## 1.2.0
 **Google setup is mostly automatic.**
 - **Copy setup command → Open Cloud Shell → paste.** A script creates the Google Cloud project, turns on the Sheets, Drive and Picker APIs, creates an API key restricted to the Picker API and your RxScan address, and sends the API key and project number back to RxScan with a one-time code. If Cloud Shell can't reach RxScan, it prints a setup code to paste instead. Safe to run again.
