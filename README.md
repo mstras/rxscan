@@ -30,28 +30,66 @@ docker compose up -d          # http://<server-ip>:8096
 `./data` holds the user database, encrypted Google tokens, settings and keys. Back it up. Its permissions are fixed automatically (`PUID`/`PGID` in the compose file).
 
 ## Google setup (one time, about 5 minutes)
-Google requires an **https** address, so put RxScan behind a reverse proxy with a domain (e.g. `https://rxscan.example.com`) and open it through that address. Then go to **Google setup** (admin) and follow the six steps. The page tracks what's done.
+Sign-in with Google needs a Google Cloud project that belongs to you. RxScan does most of the work, and its **Google setup** page (admin only) walks you through the rest, ticking off each step as it's done.
 
-1. **Project, APIs and API key: automated.** Press **Copy setup command**, then **Open Cloud Shell** (Google's browser terminal, already signed in), paste and press Enter. The script ([`app/setup/google-setup.sh`](app/setup/google-setup.sh)):
-   - creates a project (or uses one you name);
-   - turns on the Sheets, Drive and Picker APIs;
-   - creates an API key restricted to the Picker API and your RxScan address;
-   - sends the API key and project number back to RxScan with a one-time code (single use, valid for an hour).
+![The Google setup page](docs/screenshots/google-setup.png)
 
-   If Cloud Shell can't reach RxScan (behind a login, or on your home network only), it prints a `rxscan-setup:` code to paste instead. It's safe to run again.
-2. **Branding** (app name, support email, authorized domain),
-3. **Audience** (External, then **Publish app**; in *Testing*, Google expires everyone's access every 7 days),
-4. **Data access** (add `https://www.googleapis.com/auth/drive.file`, a non-sensitive scope, so publishing needs no Google review), and
-5. **Sign-in client** (Web application, with the origin and redirect URI shown).
+**Before you start:** open RxScan at its **https** address (for example `https://rxscan.example.com` behind your reverse proxy). Google only accepts https, and the setup page builds every address from the one you're on. If RxScan sees plain http, it says so at the top of the page. You can also set `PUBLIC_URL` in `.env`.
 
-   Steps 2–5 are short forms in Google Cloud with no API, so they stay manual. Each step links straight to the right page for your project and has copy buttons for every value. Paste the client ID and secret, then **Save and test**. RxScan checks them with Google, warns if the client is in a different project from the API key, and flags a mistyped API key.
-6. **People:** add your Gmail as admin, then sign in with Google.
+### Step 1: Project, APIs and API key (automated)
+1. In RxScan → **Google setup**, press **Copy setup command**.
+2. Press **Open Cloud Shell**. That's Google's terminal in the browser, already signed in to your Google account, with nothing to install.
+3. Paste the command and press Enter. Press Enter again to create a new project, or type the ID of an existing one.
 
-You can also set everything in `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_API_KEY`, `GOOGLE_PROJECT_NUMBER`, `GOOGLE_PROJECT_ID`), and pre-approve admins with `ADMIN_EMAILS=you@gmail.com`.
+The script ([`app/setup/google-setup.sh`](app/setup/google-setup.sh), short and readable):
+- creates a project named **RxScan**;
+- turns on the **Google Sheets**, **Drive** and **Picker** APIs;
+- creates an API key called `rxscan-picker` that only works for the Picker API, and only from your RxScan address;
+- sends the API key and project number back to RxScan.
 
-**Work Google accounts:** a Workspace admin may block third-party apps. Personal Gmail accounts work.
+The setup page updates by itself within a few seconds. The command contains a one-time code: it works once and expires after an hour. Copy a fresh command to run it again. Rerunning is safe; it reuses the project and key it made before.
 
-## Upgrading from 1.0
+If RxScan isn't reachable from the internet, for example because it's behind a login page or on your home network only, the script prints a line starting with `rxscan-setup:`. Paste it into **Cloud Shell couldn't reach RxScan?** under step 1.
+
+### Steps 2–5: four short Google Cloud forms
+Google offers no way to automate these, so each step in RxScan has a link that opens the right page for your project, plus copy buttons for every value. Tick each step off when it's done.
+
+| Step | Google Cloud page | What to enter |
+|---|---|---|
+| 2. Branding | Google Auth Platform → **Branding** (press **Get started** if asked) | App name `RxScan`, your email as support and developer contact, and your main domain under **Authorized domains** (e.g. `example.com` for `rxscan.example.com`) |
+| 3. Audience | **Audience** | User type **External**, then **Publish app**. While it says *Testing*, Google signs everyone out every 7 days. RxScan only asks for a non-sensitive permission, so publishing needs no review. |
+| 4. Data access | **Data access** → Add or remove scopes | Paste `https://www.googleapis.com/auth/drive.file` under "Manually add scopes", then **Update** and **Save** |
+| 5. Sign-in client | **Clients** → Create client | Type **Web application**. Authorized JavaScript origin `https://rxscan.example.com`, authorized redirect URI `https://rxscan.example.com/auth/google/callback`. Then paste the **client ID** and **client secret** into RxScan and press **Save and test**. |
+
+**Save and test** checks the client ID and secret with Google. It also warns if the client was created in a different project from the API key, which is an easy mistake when you have several projects.
+
+### Step 6: Add people and sign in
+Under **People**, add your own Gmail as an **admin**, plus anyone else who should use RxScan. Sign out, then choose **Sign in with Google**. Each person gets their own sheet and receipt folder on first sign-in.
+
+### Doing it without the script
+Prefer to click through yourself, or can't use Cloud Shell? Open **Do this step by hand instead** under step 1:
+- create a project;
+- enable the three APIs;
+- create an API key restricted to the Picker API and your address;
+- paste the project ID, project number and key.
+
+You can also set everything in `.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_API_KEY`, `GOOGLE_PROJECT_NUMBER` and `GOOGLE_PROJECT_ID`. Pre-approve admins with `ADMIN_EMAILS=you@gmail.com`.
+
+### Troubleshooting
+| What you see | What to do |
+|---|---|
+| Script: "Couldn't create a project" | You've reached your project limit. Rerun and type the ID of an existing project. |
+| Script: "This setup command expired or was already used" (RxScan prints a setup code instead) | Paste the setup code into RxScan, or copy a fresh command. |
+| Google: `redirect_uri_mismatch` when signing in | The redirect URI in the client doesn't exactly match what step 5 shows (https, no trailing slash). Edit the client and copy it again. |
+| Everyone gets signed out after a week | The app is still in *Testing*. Open **Audience** and press **Publish app**. |
+| "isn't on RxScan's list yet" | Add that email under **People**. |
+| The file picker shows an error | The API key must allow your RxScan address. Rerun the setup command from that address, or edit the key's website restrictions. |
+| A work (Google Workspace) account is refused | The Workspace admin may block third-party apps. Personal Gmail accounts work. |
+
+## Upgrading
+- **From 1.1:** pull the new image and restart. Existing Google setups keep working, and the setup page picks up where you are.
+
+### From 1.0
 - Pull the new image and restart. Everyone is signed out once, because the sign-in cookie format changed.
 - The admin password keeps working and still uses your 1.0 Apps Script connection, sheet and Drive folder (now under **Google setup → Older connection**). People who sign in with Google use their own sheet and folder instead.
 - New settings live in `data/`; nothing in your existing `.env` needs to change.

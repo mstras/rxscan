@@ -745,5 +745,5 @@ async function takeInbox() {
   if (q.get("action") === "camera") { try { $("cam").click(); } catch {} }
   if (q.toString()) history.replaceState(null, "", "/" + location.hash);
   if (S.images.some((im) => ["new", "queued"].includes(im.status))) parseAll();
-  if (isAdmin() && S.me.user.kind === "local" && !S.me.google.configured) toast("Set up Google sign-in so everyone gets their own sheet.", "Set up", () => (location.hash = "#google"));
+  if (isAdmin() && S.me.user.kind === "local" && !S.me.google.configured && S.view !== "google") toast("Set up Google sign-in so everyone gets their own sheet.", "Set up", () => (location.hash = "#google"));
 })();
