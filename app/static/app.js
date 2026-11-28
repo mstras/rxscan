@@ -585,7 +585,7 @@ async function loadGoogle() {
     <div class="row"><div class="main"><div class="t">Create an API key</div><div class="s">APIs &amp; Services › Credentials. Restrict it to the Google Picker API and this website.</div></div>${done(G.picker)}</div>
     <div class="row"><div class="main"><div class="t">Paste the four values</div><div class="s">Client ID, client secret, API key, project number (on the project's dashboard)</div></div><span class="pill ${filled === 4 ? "green" : "amber"}">${filled} of 4</span></div>`;
   $$("[data-copy]").forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch { prompt("Copy this:", b.dataset.copy); } }));
-  $("gNotice").innerHTML = !G.https ? `<div class="notice wait"><svg><use href="#i-clock"/></svg><div><strong>Google needs an https address.</strong><p>Open RxScan through your Pangolin address (for example https://rxscan.strasserco.com) before creating the client, so the addresses above are right. Or set PUBLIC_URL.</p></div></div>`
+  $("gNotice").innerHTML = !G.https ? `<div class="notice wait"><svg><use href="#i-clock"/></svg><div><strong>Google needs an https address.</strong><p>Open RxScan through your https address (for example https://rxscan.example.com, via a reverse proxy) before creating the client, so the addresses above are right. Or set PUBLIC_URL.</p></div></div>`
     : filled < 4 ? `<div class="notice wait"><svg><use href="#i-clock"/></svg><div><strong>${4 - filled} value${4 - filled === 1 ? "" : "s"} left.</strong><p>Until the client ID and secret are saved, sign-in stays on the admin password.</p></div></div>` : "";
   // legacy
   const ls = legacySheet();
