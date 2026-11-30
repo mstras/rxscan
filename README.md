@@ -94,6 +94,14 @@ You can also set everything in `.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET
 - The admin password keeps working and still uses your 1.0 Apps Script connection, sheet and Drive folder (now under **Google setup → Older connection**). People who sign in with Google use their own sheet and folder instead.
 - New settings live in `data/`; nothing in your existing `.env` needs to change.
 
+## Your prescriptions
+
+**Prescriptions** (in the sidebar, or the list icon on a phone) shows everything in your sheet, most recently added first, split up by year. Search, filter by pharmacy, prescriber or patient, and sort by any column. Pick a year to see what you paid each month.
+
+![Prescriptions page](docs/screenshots/prescriptions.png)
+
+It reads your own sheet when you open it, so rows you edit or add in Google Sheets show up too (press Refresh if you just changed something). Columns are matched by their header names, so you can reorder them. Signing in with the admin password doesn't show this page, since that account has no sheet of its own.
+
 ## Install as an app
 Open the https address. **iPhone:** Safari → Share → **Add to Home Screen**. **Android/desktop Chrome:** Settings → **Install**. The installed app keeps its own sign-in, so you sign in once more inside it.
 

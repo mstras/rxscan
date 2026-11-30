@@ -381,3 +381,65 @@ table.people .act + .act { margin-left: 8px; }
 }
 .copyline .act { border: 0; background: none; color: var(--green); font-weight: 600; font-size: var(--t-sm); padding: 4px 2px; cursor: pointer; }
 #gHttps .notice { max-width: 760px; margin: 0 0 14px; }
+
+/* ---------- Prescriptions dashboard (1.3) ---------- */
+:root { --chart: #0A7A50; --chart-grid: #E3E9EC; }
+@media (prefers-color-scheme: dark) { :root:not(.light) { --chart: #2FB27A; --chart-grid: #22323D; } }
+:root.dark { --chart: #2FB27A; --chart-grid: #22323D; }
+.rxfilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
+.rxfilters input, .rxfilters select { border: 1px solid var(--rule); background-color: var(--label); border-radius: 10px; padding: 10px 12px; font-size: var(--t-sm); }
+.rxfilters input { flex: 1 1 260px; min-width: 0; }
+.rxfilters select { flex: 0 1 auto; max-width: 220px; padding-right: 34px; }
+.rxfilters .act { border: 0; background: none; color: var(--green); font-weight: 600; font-size: var(--t-sm); cursor: pointer; }
+.yeartabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 16px; scrollbar-width: none; }
+.yeartabs button { flex: none; border: 1px solid var(--rule); background: var(--label); color: var(--ink-2); border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: var(--t-sm); cursor: pointer; }
+.yeartabs button .n { font-weight: 500; opacity: .7; margin-left: 4px; }
+.yeartabs button[aria-selected="true"] { background: var(--ink); color: var(--counter); border-color: var(--ink); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.stat { background: var(--label); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 12px 14px; }
+.stat .k { font-size: var(--t-xs); color: var(--ink-2); }
+.stat .v { font: 700 var(--t-2xl)/1.05 var(--display); margin-top: 2px; }
+.stat .s { font-size: var(--t-xs); color: var(--ink-2); margin-top: 2px; }
+.chartbox { background: var(--label); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 14px 16px 8px; margin-bottom: 16px; position: relative; }
+.chartbox h3 { font: 600 var(--t-md)/1.2 var(--text); margin: 0 0 6px; }
+.chartbox svg { width: 100%; height: auto; display: block; }
+.chartbox .mbar { fill: var(--chart); pointer-events: none; }
+.chartbox .grid { stroke: var(--chart-grid); stroke-width: 1; }
+.chartbox .axis { fill: var(--ink-2); font: 500 11px var(--text); }
+.chartbox .hit { fill: transparent; cursor: default; }
+.chartbox .hit:hover + .mbar, .chartbox .mbar.hover { opacity: .8; }
+.rxtip { position: fixed; z-index: 40; pointer-events: none; background: var(--ink); color: var(--counter); border-radius: 8px; padding: 7px 10px; font-size: var(--t-sm); box-shadow: 0 6px 18px -8px rgba(0,0,0,.5); }
+.rxtip b { display: block; font-weight: 650; }
+.yearsec { margin-bottom: 22px; }
+.yearsec > header { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px; }
+.yearsec > header h2 { margin: 0; font-size: var(--t-xl); }
+.yearsec > header .muted { margin-left: auto; }
+.rxtable { width: 100%; border-collapse: collapse; background: var(--label); border: 1px solid var(--rule); border-radius: var(--r-md); overflow: hidden; font-size: var(--t-sm); }
+.rxtable th { text-align: left; font-weight: 600; color: var(--ink-2); padding: 10px 12px; border-bottom: 1px solid var(--rule); background: var(--field); white-space: nowrap; }
+.rxtable th button { border: 0; background: none; font: inherit; color: inherit; padding: 0; cursor: pointer; }
+.rxtable th button[aria-sort]::after { content: ""; display: inline-block; margin-left: 5px; border: 4px solid transparent; vertical-align: 1px; }
+.rxtable th button[aria-sort="ascending"]::after { border-bottom-color: currentColor; vertical-align: 3px; }
+.rxtable th button[aria-sort="descending"]::after { border-top-color: currentColor; }
+.rxtable td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.rxtable tr:last-child td { border-bottom: 0; }
+.rxtable .med { font-weight: 650; color: var(--ink); }
+.rxtable .sub { color: var(--ink-2); font-size: var(--t-xs); margin-top: 1px; }
+.rxtable .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rxtable td.paid { font-weight: 650; }
+.rxtable a { font-weight: 600; text-decoration: none; }
+.pill.new { background: var(--green-soft); color: var(--green); margin-left: 6px; vertical-align: 1px; }
+@media (max-width: 899px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rxfilters select { flex: 1 1 calc(50% - 4px); min-width: 0; max-width: none; }
+  .rxtable thead { display: none; }
+  .rxtable, .rxtable tbody, .rxtable tr, .rxtable td { display: block; }
+  .rxtable tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 11px 14px; border-bottom: 1px solid var(--rule); }
+  .rxtable tr:last-child { border-bottom: 0; }
+  .rxtable td { padding: 0; border: 0; }
+  .rxtable td.c-med { grid-column: 1; grid-row: 1; }
+  .rxtable td.paid { grid-column: 2; grid-row: 1; text-align: right; font: 700 var(--t-lg)/1.2 var(--display); }
+  .rxtable td.c-date { grid-column: 1; grid-row: 2; color: var(--ink-2); font-size: var(--t-xs); }
+  .rxtable td.c-pharm { grid-column: 1 / -1; grid-row: 3; color: var(--ink-2); font-size: var(--t-xs); }
+  .rxtable td.c-rec { grid-column: 2; grid-row: 2; text-align: right; font-size: var(--t-xs); }
+  .rxtable td.c-qty, .rxtable td.c-doc { display: none; }
+}

@@ -235,6 +235,15 @@ def capabilities() -> dict:
             "service_account_email": service_account_email() if name == "service_account" else None}
 
 
+def header_keys(header: list[str]) -> list[str | None]:
+    """Map sheet headers to RxScan field keys (by header text or key, case-insensitive)."""
+    lookup = {}
+    for key in ALL_KEYS:
+        lookup[KEY_TO_HEADER[key].lower()] = key
+        lookup[key.lower()] = key
+    return [lookup.get((h or "").strip().lower()) for h in header]
+
+
 def _cell(key: str, value) -> str:
     v = "" if value is None else str(value)
     if key == "receipt_url":

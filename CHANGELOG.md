@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
+- New **Prescriptions** page: everything in your sheet, most recently added first, split up by year.
+  - Year tabs with counts, a section per year with its total, and tiles for what you paid, what insurance paid and what you saved.
+  - Pick a single year to see a "You paid by month" chart.
+  - Search across medication, pharmacy, prescriber, patient and Rx number; filter by pharmacy, prescriber and patient; sort by date added, date filled, medication or amount paid (or click a column header). Your filters are remembered.
+  - Rows added in the last 7 days are marked New, and each row links to its receipt photo.
+  - After adding prescriptions, the confirmation links straight to the page.
+- The page reads your own sheet with your Google sign-in (no new permissions). Results are cached for a minute; Refresh rereads the sheet.
 - README: a full Google setup walkthrough with a screenshot, a table of what to enter on each Google page, and troubleshooting.
 - The "Set up Google sign-in" reminder no longer pops up while you're already on the Google setup page.
 
