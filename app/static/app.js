@@ -11,7 +11,7 @@ const S = { me: null, images: [], rows: [], busy: false, view: "scan", notice: n
 const PRIMARY_EDIT = ["medication", "strength", "dosage_form", "quantity", "days_supply", "refills_remaining", "date_filled",
   "prescriber", "patient_paid", "insurance_paid", "pharmacy_name", "notes"];
 const ADMIN_VIEWS = ["people", "reading", "google"];
-const TITLES = { review: "Review", settings: "Settings", people: "People", reading: "Reading receipts", google: "Google setup" };
+const TITLES = { rx: "Prescriptions", review: "Review", settings: "Settings", people: "People", reading: "Reading receipts", google: "Google setup" };
 
 /* ---------------- basics ---------------- */
 async function api(path, opts = {}) {
@@ -66,7 +66,7 @@ const isDesktop = () => matchMedia("(min-width: 900px)").matches;
 /* ---------------- routing ---------------- */
 function route() {
   let v = (location.hash || "#scan").slice(1) || "scan";
-  if (!["scan", "review", "settings", ...ADMIN_VIEWS].includes(v)) v = "scan";
+  if (!["scan", "review", "rx", "settings", ...ADMIN_VIEWS].includes(v)) v = "scan";
   if (ADMIN_VIEWS.includes(v) && !isAdmin()) v = "settings";
   if (v === "review" && isDesktop()) v = "scan";
   S.view = v;
@@ -77,7 +77,7 @@ function route() {
   $$("main.view").forEach((m) => (m.hidden = m.id !== "v-" + main));
   $$(".side a[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === (v === "review" ? "scan" : v)));
   $("bar").hidden = !["scan", "review"].includes(v);
-  ({ settings: renderSettings, people: loadPeople, reading: loadVision, google: loadGoogle }[v] || (() => {}))();
+  ({ rx: loadRx, settings: renderSettings, people: loadPeople, reading: loadVision, google: loadGoogle }[v] || (() => {}))();
   updateBar();
   window.scrollTo(0, 0);
 }
@@ -289,8 +289,9 @@ async function appendAll() {
     S.images.forEach((im) => URL.revokeObjectURL(im.url));
     S.images = []; S.rows = [];
     renderQueue(); renderLabels(); saveDraft(true);
+    RX.data = null;
     showNotice("ok", `Added ${n} prescription${n === 1 ? "" : "s"} to ${title}.`, "",
-      `${folder ? `Receipt photos are in ${esc(folder)} and linked from each row. ` : ""}<a href="${esc(res.url)}" target="_blank" rel="noopener">Open sheet</a>`);
+      `${folder ? `Receipt photos are in ${esc(folder)} and linked from each row. ` : ""}<a href="${esc(res.url)}" target="_blank" rel="noopener">Open sheet</a>${isGoogle() ? ` or <a href="#rx">see all your prescriptions</a>` : ""}`);
     if (S.view === "review") location.hash = "#scan";
   } catch (e) {
     handleError(e, null);
@@ -408,6 +409,180 @@ async function pick(kind) {
       .build().setVisible(true);
   });
 }
+
+
+/* ---------------- your prescriptions (dashboard) ---------------- */
+const RX = { data: null, loading: false, f: store.get("rxf", { q: "", pharmacy: "", prescriber: "", patient: "", sort: "added:desc", year: "all" }) };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const num = (v) => { const n = parseFloat(String(v ?? "").replace(/[$,\s]/g, "")); return isNaN(n) ? null : n; };
+const usd = (n) => n == null ? "—" : n.toLocaleString(undefined, { style: "currency", currency: "USD" });
+function parseWhen(v) {
+  const s = String(v || "").trim(); if (!s) return null;
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(s);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(s);     // Sheets' US format
+  if (m) { let y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[1] - 1, +m[2], +(m[4] || 0), +(m[5] || 0)); }
+  const d = new Date(s); return isNaN(d) ? null : d;
+}
+async function loadRx(refresh) {
+  const body = $("rxBody");
+  if (!isGoogle()) {
+    $("rxSub").textContent = $("rxSubPhone").textContent = "";
+    $("rxFilters").hidden = $("rxYears").hidden = true; $("rxRefresh").hidden = $("rxOpen").hidden = true;
+    body.innerHTML = `<div class="empty"><b>Sign in with Google to see your prescriptions</b>This page reads your own sheet. With the admin password, open the server-wide sheet in Google Sheets instead.</div>`;
+    return;
+  }
+  if (RX.data && !refresh) return renderRx();
+  if (RX.loading) return; RX.loading = true;
+  if (!RX.data) body.innerHTML = `<div class="empty"><span class="spin"></span> Reading your sheet…</div>`;
+  $("rxRefresh").disabled = true;
+  try {
+    const d = await api("/api/me/rows" + (refresh ? "?refresh=1" : ""));
+    const now = Date.now();
+    d.rows.forEach((r) => {
+      r._filled = parseWhen(r.date_filled); r._added = parseWhen(r.added_at);
+      r._year = (r._filled || r._added)?.getFullYear() || null;
+      r._paid = num(r.patient_paid); r._ins = num(r.insurance_paid); r._saved = num(r.savings);
+      r._new = !!(r._added && now - r._added < 7 * 864e5);
+      r._text = [r.medication, r.strength, r.pharmacy_name, r.prescriber, r.patient_name, r.rx_number, r.notes, r.insurance_plan].join(" ").toLowerCase();
+    });
+    RX.data = d; renderRx();
+  } catch (e) {
+    if (!RX.data) body.innerHTML = `<div class="empty"><b>Couldn't read your sheet</b>${esc(e.message)}</div>`;
+    handleError(e, null);
+  } finally { RX.loading = false; $("rxRefresh").disabled = false; }
+}
+function rxFiltered() {
+  const f = RX.f, q = f.q.trim().toLowerCase();
+  return RX.data.rows.filter((r) => (!q || q.split(/\s+/).every((w) => r._text.includes(w)))
+    && (!f.pharmacy || r.pharmacy_name === f.pharmacy) && (!f.prescriber || r.prescriber === f.prescriber) && (!f.patient || r.patient_name === f.patient));
+}
+function rxSort(rows) {
+  const [k, dir] = RX.f.sort.split(":"), m = dir === "asc" ? 1 : -1;
+  const val = { added: (r) => r._added?.getTime() ?? r._row, filled: (r) => r._filled?.getTime() ?? -Infinity, med: (r) => (r.medication || "").toLowerCase(), paid: (r) => r._paid ?? -Infinity }[k];
+  return [...rows].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : b._row - a._row) * m; });
+}
+function fillSelect(sel, label, values, cur) {
+  const opts = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = `<option value="">${label}</option>` + opts.map((v) => `<option ${v === cur ? "selected" : ""}>${esc(v)}</option>`).join("");
+  return opts.length;
+}
+function renderRx() {
+  const d = RX.data, f = RX.f, all = d.rows;
+  $("rxFilters").hidden = $("rxYears").hidden = false; $("rxRefresh").hidden = $("rxOpen").hidden = false;
+  $("rxOpen").href = d.url;
+  const recent = all.filter((r) => r._new).length;
+  const sub = all.length ? `${all.length} prescription${all.length === 1 ? "" : "s"} in ${d.sheet} › ${d.tab}${recent ? `, ${recent} added this week` : ""}.` : `Nothing in ${d.sheet} yet.`;
+  $("rxSub").textContent = $("rxSubPhone").textContent = sub;
+  fillSelect($("rxPharmacy"), "All pharmacies", all.map((r) => r.pharmacy_name), f.pharmacy);
+  fillSelect($("rxPrescriber"), "All prescribers", all.map((r) => r.prescriber), f.prescriber);
+  $("rxPatient").hidden = fillSelect($("rxPatient"), "Everyone", all.map((r) => r.patient_name), f.patient) < 2;
+  $("rxSort").value = f.sort; $("rxQ").value = f.q;
+  const filtering = !!(f.q || f.pharmacy || f.prescriber || f.patient);
+  $("rxClear").hidden = !filtering;
+  if (!all.length) { $("rxYears").innerHTML = ""; $("rxBody").innerHTML = `<div class="empty"><b>No prescriptions yet</b>Scan a receipt and add it to your sheet, and it shows up here. <a href="#scan">Scan a receipt</a></div>`; return; }
+
+  const rows = rxFiltered();
+  const yearsAll = [...new Set(all.map((r) => r._year))].sort((a, b) => (b ?? -1) - (a ?? -1));
+  if (f.year !== "all" && !yearsAll.map(String).includes(String(f.year))) f.year = "all";
+  const count = (y) => rows.filter((r) => String(r._year) === String(y)).length;
+  $("rxYears").innerHTML = `<button role="tab" data-y="all" aria-selected="${f.year === "all"}">All years<span class="n">${rows.length}</span></button>` +
+    yearsAll.map((y) => `<button role="tab" data-y="${y}" aria-selected="${String(f.year) === String(y)}">${y ?? "No date"}<span class="n">${count(y)}</span></button>`).join("");
+  $$("#rxYears button").forEach((b) => (b.onclick = () => { f.year = b.dataset.y === "null" ? "null" : b.dataset.y; saveRxf(); renderRx(); }));
+
+  const scope = f.year === "all" ? rows : rows.filter((r) => String(r._year) === String(f.year));
+  let html = statTiles(scope, f.year);
+  if (!scope.length) {
+    html += `<div class="empty"><b>No prescriptions match</b>Try a different search or <button class="act" data-clear>clear the filters</button>.</div>`;
+  } else if (f.year === "all") {
+    yearsAll.forEach((y) => {
+      const yr = rxSort(scope.filter((r) => r._year === y)); if (!yr.length) return;
+      const paid = yr.reduce((t, r) => t + (r._paid || 0), 0);
+      html += `<section class="yearsec"><header><h2>${y ?? "No date"}</h2><span class="muted">${yr.length} prescription${yr.length === 1 ? "" : "s"}, ${usd(paid)} paid</span></header>${rxTable(yr)}</section>`;
+    });
+  } else {
+    if (f.year !== "null") html += monthChart(scope, +f.year);
+    html += `<section class="yearsec">${rxTable(rxSort(scope))}</section>`;
+  }
+  $("rxBody").innerHTML = html;
+  $$("#rxBody [data-clear]").forEach((b) => (b.onclick = clearRxFilters));
+  $$("#rxBody th button[data-sort]").forEach((b) => (b.onclick = () => {
+    const k = b.dataset.sort, [ck, cd] = f.sort.split(":");
+    f.sort = `${k}:${ck === k ? (cd === "asc" ? "desc" : "asc") : (k === "med" ? "asc" : "desc")}`; saveRxf(); renderRx();
+  }));
+  wireChart();
+}
+function statTiles(rows, year) {
+  const sum = (k) => rows.reduce((t, r) => t + (r[k] || 0), 0);
+  const has = (k) => rows.some((r) => r[k] != null);
+  const meds = new Set(rows.map((r) => (r.medication || "").toLowerCase()).filter(Boolean)).size;
+  const label = year === "all" ? "All years" : year === "null" ? "No date" : `In ${year}`;
+  const tiles = [["Prescriptions", rows.length.toLocaleString(), `${meds} medication${meds === 1 ? "" : "s"}`]];
+  if (has("_paid")) tiles.push(["You paid", usd(sum("_paid")), label]);
+  if (has("_ins")) tiles.push(["Insurance paid", usd(sum("_ins")), label]);
+  if (has("_saved")) tiles.push(["Saved", usd(sum("_saved")), "Discounts on receipts"]);
+  return `<div class="stats">${tiles.map(([k, v, s]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("")}</div>`;
+}
+function monthChart(rows, year) {
+  const per = MONTHS.map(() => ({ paid: 0, n: 0 }));
+  rows.forEach((r) => { const dt = r._filled || r._added; if (dt && dt.getFullYear() === year) { per[dt.getMonth()].paid += r._paid || 0; per[dt.getMonth()].n++; } });
+  const max = Math.max(...per.map((p) => p.paid));
+  if (!max) return "";
+  const step = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].find((s) => max / s <= 4) || Math.ceil(max / 4);
+  const top = Math.ceil(max / step) * step;
+  const W = Math.max(300, Math.round(($("rxBody").clientWidth || 640) - 34)), H = 200, L = 44, R = 8, T = 10, B = 26, cw = (W - L - R) / 12, bw = Math.min(28, cw - 8);
+  const y = (v) => T + (H - T - B) * (1 - v / top);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="You paid by month in ${year}">`;
+  for (let v = 0; v <= top; v += step) svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">$${v.toLocaleString()}</text>`;
+  per.forEach((p, i) => {
+    const x = L + i * cw + (cw - bw) / 2, h = (H - T - B) * (p.paid / top), yy = H - B - h, r = Math.min(4, h);
+    svg += `<rect class="hit" x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - B}" data-m="${i}"/>`;
+    if (p.paid > 0) svg += `<path class="mbar" data-m="${i}" d="M${x},${H - B} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${H - B} Z"/>`;
+    svg += `<text class="axis" x="${L + i * cw + cw / 2}" y="${H - 8}" text-anchor="middle">${cw < 34 ? MONTHS[i][0] : MONTHS[i]}</text>`;
+  });
+  svg += `</svg>`;
+  RX.months = per; RX.chartYear = year;
+  return `<div class="chartbox"><h3>You paid by month</h3>${svg}</div>`;
+}
+function wireChart() {
+  const tip = $("rxTip");
+  $$("#rxBody .chartbox .hit").forEach((h) => {
+    const i = +h.dataset.m, p = RX.months[i], bar = $$(`#rxBody .mbar[data-m="${i}"]`)[0];
+    h.onmousemove = (e) => {
+      tip.hidden = false;
+      tip.innerHTML = `<b>${MONTHS[i]} ${RX.chartYear}</b>${usd(p.paid)} paid, ${p.n} prescription${p.n === 1 ? "" : "s"}`;
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = e.clientY - 44 + "px";
+      bar?.classList.add("hover");
+    };
+    h.onmouseleave = () => { tip.hidden = true; bar?.classList.remove("hover"); };
+    h.onclick = h.onmousemove;
+  });
+}
+function rxTable(rows) {
+  const [k, dir] = RX.f.sort.split(":");
+  const th = (key, label, cls = "") => `<th class="${cls}"><button data-sort="${key}" ${k === key ? `aria-sort="${dir === "asc" ? "ascending" : "descending"}"` : ""}>${label}</button></th>`;
+  return `<table class="rxtable"><thead><tr>${th("filled", "Filled")}${th("med", "Medication")}<th class="num">Qty</th><th>Pharmacy</th><th>Prescriber</th>${th("paid", "You paid", "num")}<th>Receipt</th></tr></thead><tbody>` +
+    rows.map((r) => {
+      const strength = [r.strength, (r.dosage_form || "").toLowerCase()].filter(Boolean).join(" ");
+      const qty = [r.quantity, r.days_supply ? `${r.days_supply} days` : ""].filter(Boolean).join(" for ");
+      return `<tr>
+        <td class="c-date">${esc(r._filled ? r._filled.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : r.date_filled || "—")}</td>
+        <td class="c-med"><span class="med">${esc(r.medication || "Unnamed")}</span>${r._new ? `<span class="pill new">New</span>` : ""}${strength ? `<div class="sub">${esc(strength)}</div>` : ""}</td>
+        <td class="c-qty num">${esc(qty || "—")}</td>
+        <td class="c-pharm">${esc(r.pharmacy_name || "—")}</td>
+        <td class="c-doc">${esc(r.prescriber || "—")}</td>
+        <td class="paid num">${r._paid != null ? usd(r._paid) : "—"}</td>
+        <td class="c-rec">${r.receipt_url ? `<a href="${esc(r.receipt_url)}" target="_blank" rel="noopener">View</a>` : ""}</td></tr>`;
+    }).join("") + `</tbody></table>`;
+}
+function saveRxf() { store.set("rxf", RX.f); }
+function clearRxFilters() { Object.assign(RX.f, { q: "", pharmacy: "", prescriber: "", patient: "" }); saveRxf(); renderRx(); }
+let rxT = null;
+$("rxQ").oninput = () => { clearTimeout(rxT); rxT = setTimeout(() => { RX.f.q = $("rxQ").value; saveRxf(); renderRx(); $("rxQ").focus(); }, 150); };
+[["rxPharmacy", "pharmacy"], ["rxPrescriber", "prescriber"], ["rxPatient", "patient"], ["rxSort", "sort"]].forEach(([id, k]) => ($(id).onchange = () => { RX.f[k] = $(id).value; saveRxf(); renderRx(); }));
+$("rxClear").onclick = clearRxFilters;
+$("rxRefresh").onclick = () => loadRx(true);
+let rxW = 0; addEventListener("resize", () => { clearTimeout(rxW); rxW = setTimeout(() => S.view === "rx" && RX.data && $$("#rxBody .chartbox").length && renderRx(), 200); });
 
 /* ---------------- your settings ---------------- */
 async function renderSettings() {

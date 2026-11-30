@@ -23,7 +23,7 @@ from .parser import ParseError, active_model, list_models, parse_receipt, test_c
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("rxscan")
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD = 25 * 1024 * 1024
 PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
@@ -321,6 +321,42 @@ def me_picker(request: Request):
             "client_id": c["client_id"]}
 
 
+# ---- your prescriptions (dashboard) ------------------------------------------------------------
+_rows_cache: dict[int, tuple[float, dict]] = {}
+ROWS_TTL = 60
+
+
+@app.get("/api/me/rows")
+def me_rows(request: Request, refresh: int = 0):
+    """Rows from the person's own sheet, keyed by RxScan field. Cached briefly per person."""
+    u = user_of(request)
+    if u["kind"] != "google":
+        raise HTTPException(400, "The Prescriptions page shows your own sheet. Sign in with Google to use it.")
+    st = db.get_settings(u["id"])
+    if not st["sheet_id"]:
+        raise HTTPException(400, "You don't have a sheet yet. Open Settings and create or choose one.")
+    key = u["id"]
+    hit = _rows_cache.get(key)
+    if hit and not refresh and time.time() - hit[0] < ROWS_TTL and hit[1]["sheet_id"] == st["sheet_id"] and hit[1]["tab"] == st["tab"]:
+        return hit[1]
+    data = google.read_rows(u["id"], st["sheet_id"], st["tab"] or "Prescriptions")
+    keys = sheets.header_keys(data["header"])
+    rows = []
+    for i, r in enumerate(data["rows"]):
+        if not any(str(c).strip() for c in r):
+            continue
+        row = {k: (str(r[j]).strip() if j < len(r) else "") for j, k in enumerate(keys) if k}
+        if "receipt_url" in row or i in data["links"]:
+            row["receipt_url"] = data["links"].get(i, "")
+        row["_row"] = i + 2
+        rows.append(row)
+    out = {"sheet_id": st["sheet_id"], "sheet": st["sheet_title"], "tab": st["tab"], "fetched_at": time.time(),
+           "url": f"https://docs.google.com/spreadsheets/d/{st['sheet_id']}/edit", "rows": rows,
+           "matched": sorted({k for k in keys if k}), "truncated": data["truncated"]}
+    _rows_cache[key] = (time.time(), out)
+    return out
+
+
 # ---- parse, save, append (everyone) ----------------------------------------------------------------
 @app.post("/api/parse")
 async def parse(file: UploadFile = File(...)):
@@ -373,6 +409,7 @@ def append(request: Request, body: AppendBody):
             raise HTTPException(400, "You don't have a sheet yet. Open Settings and create or choose one.")
         res = sheets.append_rows(st["sheet_id"], st["tab"] or "Prescriptions", rows, be=google.SheetsBackend(u["id"]))
         res.update(url=f"https://docs.google.com/spreadsheets/d/{st['sheet_id']}/edit", sheet=st["sheet_title"], tab=st["tab"])
+        _rows_cache.pop(u["id"], None)
         db.touch(u["id"])
         return res
     if not body.sheet or not body.tab:

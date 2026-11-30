@@ -32,6 +32,7 @@
   <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.3.3 3.9 1.9 4.5 4.5"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></symbol>
 </svg>
 
@@ -40,6 +41,7 @@
   <aside class="side">
     <div class="brandrow"><div class="mark"><svg><use href="#i-mark"/></svg></div><span class="brand">RxScan</span></div>
     <a href="#scan" data-nav="scan"><svg><use href="#i-camera"/></svg>Scan receipts</a>
+    <a href="#rx" data-nav="rx"><svg><use href="#i-list"/></svg>Prescriptions</a>
     <a href="#settings" data-nav="settings"><svg><use href="#i-gear"/></svg>Your settings</a>
     <div class="adminnav" hidden>
       <div class="navh">Admin</div>
@@ -57,6 +59,7 @@
       <div class="title"><button class="iconbtn" id="backBtn" aria-label="Back"><svg><use href="#i-back"/></svg></button><span class="brand" id="topTitle">Review</span></div>
       <span class="spacer"></span>
       <span class="offline-pill" id="offlinePill" hidden>Offline</span>
+      <a class="iconbtn" href="#rx" aria-label="Your prescriptions"><svg><use href="#i-list"/></svg></a>
       <a class="iconbtn" href="#settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></a>
       <a class="avatar" href="#settings" data-avatar aria-label="Your account"></a>
     </header>
@@ -91,6 +94,33 @@
           <div class="empty" id="labelsEmpty"><b>Nothing to check yet</b>Labels appear here after RxScan reads your photos.</div>
         </div>
       </div>
+    </main>
+
+    <!-- ========== Your prescriptions (dashboard) ========== -->
+    <main class="view" id="v-rx" hidden>
+      <div class="pagehead"><div><h1>Prescriptions</h1><p class="sub" id="rxSub">Loading…</p></div>
+        <div class="acts"><button class="btn btn-line" id="rxRefresh">Refresh</button><a class="btn btn-primary" id="rxOpen" target="_blank" rel="noopener">Open sheet</a></div></div>
+      <p class="lede hide-desktop" id="rxSubPhone"></p>
+      <div class="rxfilters" id="rxFilters">
+        <input id="rxQ" type="search" placeholder="Search medication, pharmacy, doctor, Rx number" aria-label="Search prescriptions" autocomplete="off">
+        <select id="rxPharmacy" aria-label="Pharmacy"></select>
+        <select id="rxPrescriber" aria-label="Prescriber"></select>
+        <select id="rxPatient" aria-label="Patient"></select>
+        <select id="rxSort" aria-label="Sort">
+          <option value="added:desc">Recently added</option>
+          <option value="filled:desc">Date filled, newest</option>
+          <option value="filled:asc">Date filled, oldest</option>
+          <option value="med:asc">Medication, A to Z</option>
+          <option value="added:asc">Added first</option>
+          <option value="med:desc">Medication, Z to A</option>
+          <option value="paid:desc">You paid, highest</option>
+          <option value="paid:asc">You paid, lowest</option>
+        </select>
+        <button class="act" id="rxClear" hidden>Clear filters</button>
+      </div>
+      <div class="yeartabs" id="rxYears" role="tablist" aria-label="Year"></div>
+      <div id="rxBody"></div>
+      <div class="rxtip" id="rxTip" hidden></div>
     </main>
 
     <!-- ========== Your settings ========== -->

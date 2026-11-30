@@ -6,6 +6,7 @@ so the app can be published ("In production") without Google's verification revi
 """
 import base64
 import json
+import re
 import time
 from urllib.parse import quote, urlencode
 
@@ -256,6 +257,45 @@ class SheetsBackend:
                  params={"valueInputOption": "USER_ENTERED", "insertDataOption": "INSERT_ROWS"}, json={"values": values})
         u = d.get("updates", {})
         return {"appended": u.get("updatedRows", len(values)), "range": u.get("updatedRange")}
+
+
+HYPERLINK_RE = re.compile(r'^=HYPERLINK\(\s*"([^"]+)"', re.I)
+
+
+def _col_letter(i: int) -> str:
+    s = ""
+    i += 1
+    while i:
+        i, r = divmod(i - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def read_rows(uid: int, sid: str, tab: str, max_rows: int = 5000) -> dict:
+    """All rows of a tab as displayed in Sheets, plus the real URLs behind HYPERLINK cells in the
+    Receipt column (the displayed value is just 'View receipt')."""
+    rng = f"{_a1(tab)}!A1:ZZ{max_rows + 1}"
+    d = call(uid, "GET", f"{SHEETS}/{sid}/values/{quote(rng, safe='')}",
+             params={"valueRenderOption": "FORMATTED_VALUE", "dateTimeRenderOption": "FORMATTED_STRING"})
+    values = d.get("values") or []
+    header = [str(h).strip() for h in (values[0] if values else [])]
+    body = values[1:]
+    links = {}
+    lower = [h.lower() for h in header]
+    for name in ("receipt", "receipt_url"):
+        if name in lower:
+            col = _col_letter(lower.index(name))
+            f = call(uid, "GET", f"{SHEETS}/{sid}/values/{quote(f'{_a1(tab)}!{col}2:{col}{max_rows + 1}', safe='')}",
+                     params={"valueRenderOption": "FORMULA"})
+            for i, row in enumerate(f.get("values") or []):
+                v = str(row[0]) if row else ""
+                m = HYPERLINK_RE.match(v)
+                if m:
+                    links[i] = m.group(1)
+                elif v.startswith(("https://", "http://")):
+                    links[i] = v
+            break
+    return {"header": header, "rows": body, "links": links, "truncated": len(body) >= max_rows}
 
 
 # ---- Drive -----------------------------------------------------------------------------------
